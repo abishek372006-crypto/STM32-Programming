@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Control your STM32 Nucleo LED and monitor live environmental data (temperature and gas sensors) globally via ThingSpeak Cloud.">
+    <title>Quantum IoT LED & Telemetry Portal</title>
+    <!-- Modern Google Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome for sleek icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Eclipse Paho MQTT library for WebSockets -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js" type="text/javascript"></script>
+    <!-- Main Stylesheet -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="background-glow"></div>
+    
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <div class="logo">
+                <i class="fa-solid fa-bolt network-glow"></i>
+                <h1>Quantum IoT</h1>
+            </div>
+            <p class="subtitle">Real-Time Cloud-Mediated STM32 Nucleo LED & Sensor Dashboard</p>
+            <p class="helper-badge"><i class="fa-solid fa-globe"></i> Works across any network</p>
+        </header>
+
+        <main class="dashboard-grid">
+            <!-- Left Panel: Controls & Settings -->
+            <section class="control-panel glass-card">
+                <div class="card-header">
+                    <h2><i class="fa-solid fa-sliders"></i> Control Center</h2>
+                    <span class="status-badge disconnected" id="connection-status">
+                        <span class="status-dot"></span> Offline
+                    </span>
+                </div>
+
+                <!-- Live LED State Visualization -->
+                <div class="led-display-container">
+                    <div class="led-bulb" id="led-visual">
+                        <div class="led-inner"></div>
+                    </div>
+                    <div class="led-label">
+                        <span class="led-state-text" id="led-state-label">LED STATE UNKNOWN</span>
+                        <span class="esp-connection-text offline" id="esp-connection-text"><i class="fa-solid fa-circle-xmark"></i> ESP32: Disconnected</span>
+                        <p class="pin-subtext">Pin PA5 (STM32 Nucleo-64)</p>
+                    </div>
+                </div>
+
+                <!-- Toggle Switch -->
+                <div class="switch-card">
+                    <div class="switch-container">
+                        <label class="switch" for="led-toggle-btn">
+                            <input type="checkbox" id="led-toggle-btn" disabled>
+                            <span class="slider"></span>
+                        </label>
+                        <span class="switch-label">Trigger LED Signal</span>
+                    </div>
+                </div>
+
+                <!-- Sensor Telemetry widgets -->
+                <div class="telemetry-grid">
+                    <div class="telemetry-card" id="temp-card">
+                        <div class="telemetry-icon temp-icon"><i class="fa-solid fa-thermometer"></i></div>
+                        <div class="telemetry-info">
+                            <span class="telemetry-title">Temperature</span>
+                            <span class="telemetry-value" id="temp-value">NaN °C</span>
+                        </div>
+                    </div>
+                    <div class="telemetry-card" id="gas-card">
+                        <div class="telemetry-icon gas-icon"><i class="fa-solid fa-wind"></i></div>
+                        <div class="telemetry-info">
+                            <span class="telemetry-title">Gas Concentration</span>
+                            <span class="telemetry-value" id="gas-value">NaN %</span>
+                            <span class="gas-badge" id="gas-badge">Offline</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- System Diagnostic Messages -->
+                <div class="diagnostics-panel" id="diagnostics-panel">
+                    <h3><i class="fa-solid fa-terminal"></i> Diagnostic Logs</h3>
+                    <div class="diagnostics-content nominal" id="diagnostics-content">
+                        <i class="fa-solid fa-circle-check"></i>
+                        <span id="diagnostics-msg">System status: Waiting configuration...</span>
+                    </div>
+                </div>
+
+                <!-- ThingSpeak Configuration -->
+                <div class="settings-group">
+                    <h3><i class="fa-solid fa-gears"></i> Cloud Credentials</h3>
+                    <div class="input-wrapper">
+                        <label for="ts-channel-id">ThingSpeak Channel ID</label>
+                        <input type="text" id="ts-channel-id" placeholder="e.g., 1234567" value="3435002">
+                    </div>
+                    <div class="input-wrapper">
+                        <label for="ts-write-key">Write API Key</label>
+                        <input type="password" id="ts-write-key" placeholder="Write API Key" value="UA04BKVJUJG5JQB0">
+                    </div>
+                    <div class="input-wrapper">
+                        <label for="ts-read-key">Read API Key (Optional)</label>
+                        <input type="password" id="ts-read-key" placeholder="Read API Key" value="G4QSEMWASJ5UVKDK">
+                    </div>
+                    <div class="button-row" style="margin-top: 15px;">
+                        <button id="save-ts-btn" class="btn btn-primary"><i class="fa-solid fa-rotate"></i> Connect & Sync Portal</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Panel: ThingSpeak Cloud Analytics -->
+            <section class="analytics-panel glass-card">
+                <div class="card-header">
+                    <h2><i class="fa-solid fa-chart-line"></i> Live Analytics</h2>
+                    <span class="status-badge connected" id="cloud-status">
+                        <span class="status-dot"></span> Cloud Active
+                    </span>
+                </div>
+
+                <!-- ThingSpeak Live Charts Stack -->
+                <div class="charts-stack">
+                    <div class="chart-container">
+                        <div class="chart-overlay" id="chart-overlay-1">
+                            <p><i class="fa-solid fa-lock"></i> Configure credentials to load Gas Concentration chart</p>
+                        </div>
+                        <iframe id="ts-chart-1" src="" style="border: none; width: 100%; height: 100%; display: none;"></iframe>
+                    </div>
+                    
+                    <div class="chart-container">
+                        <div class="chart-overlay" id="chart-overlay-2">
+                            <p><i class="fa-solid fa-lock"></i> Configure credentials to load Temperature chart</p>
+                        </div>
+                        <iframe id="ts-chart-2" src="" style="border: none; width: 100%; height: 100%; display: none;"></iframe>
+                    </div>
+
+                    <div class="chart-container">
+                        <div class="chart-overlay" id="chart-overlay-3">
+                            <p><i class="fa-solid fa-lock"></i> Configure credentials to load LED State chart</p>
+                        </div>
+                        <iframe id="ts-chart-3" src="" style="border: none; width: 100%; height: 100%; display: none;"></iframe>
+                    </div>
+                </div>
+
+                <!-- Recent Activities / Logs -->
+                <div class="log-section">
+                    <h3><i class="fa-solid fa-clock-rotate-left"></i> Live Cloud Feed (Last 5 Entries)</h3>
+                    <div class="log-list" id="log-list">
+                        <div class="log-placeholder">No feeds loaded. Sync your channel credentials.</div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer>
+            <p>STM32-ESP32 Real-Time Bridge Protocol &bull; Developed with Antigravity AI &bull; Built in 2026</p>
+        </footer>
+    </div>
+
+    <!-- Main JavaScript Logic -->
+    <script src="app.js"></script>
+</body>
+</html>
